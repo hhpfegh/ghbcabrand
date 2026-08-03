@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GH&amp;B Canada Brand Performance</title>
+<script>
+(function(){
+  function load(src, isCSS){
+    return new Promise((res,rej)=>{
+      const el = isCSS ? document.createElement('link') : document.createElement('script');
+      if(isCSS){ el.rel='stylesheet'; el.href=src; }
+      else { el.src=src; }
+      el.onload=res; el.onerror=rej;
+      document.head.appendChild(el);
+    });
+  }
+  window.__ready = Promise.all([
+    load('https://cdn.tailwindcss.com'),
+    load('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'),
+    load('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap', true)
+  ]);
+})();
+</script>
+<style>
+  :root{--ink:#0B1220;--muted:#6B7280;--line:#EAECEF;--line-2:#F3F4F6;--bg:#FAFBFC;--pos:#047857;--pos-bg:#ECFDF5;--neg:#B91C1C;--neg-bg:#FEF2F2;}
+  html,body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;}
+  .num{font-variant-numeric:tabular-nums;letter-spacing:-0.02em;}
+  .mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;}
+  .card-hover:hover{border-color:#D5D7DB;box-shadow:0 1px 3px rgba(15,23,42,.04),0 4px 12px -6px rgba(15,23,42,.08);}
+  .btn{display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:13px;padding:8px 14px;border-radius:8px;line-height:1;cursor:pointer;transition:all .12s;border:none;}
+  .btn-primary{background:#0000C9;color:#fff;}
+  .btn-primary:hover{background:#0000A3;}
+  .btn-secondary{background:#fff;color:var(--ink);border:1px solid var(--line);}
+  .btn-secondary:hover{border-color:#CDD1D6;background:#F9FAFB;}
+  .file-btn{position:relative;overflow:hidden;}
+  .file-btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:500;line-height:1;border:1px solid var(--line);cursor:pointer;background:#fff;color:var(--muted);transition:all .12s;}
+  .chip:hover{color:var(--ink);border-color:#CDD1D6;}
+  .chip.active{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .chip-mini{padding:2px 8px;font-size:11px;font-weight:600;border-radius:5px;display:inline-flex;align-items:center;gap:5px;line-height:1;height:20px;}
+  .swatch{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+  .kpi-label{font-size:11px;font-weight:500;letter-spacing:0.04em;color:var(--muted);text-transform:uppercase;}
+  .badge{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;}
+  .badge-pos{color:var(--pos);background:var(--pos-bg);}
+  .badge-neg{color:var(--neg);background:var(--neg-bg);}
+  .badge-neu{color:var(--muted);background:#F3F4F6;}
+  input,select{font-family:inherit;}
+  input:focus,select:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,18,32,.06);}
+  table{border-collapse:separate;border-spacing:0;width:100%;}
+  thead th{position:sticky;top:0;background:#FAFBFC;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:500;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;text-align:left;user-select:none;z-index:1;white-space:nowrap;}
+  thead th.tr{text-align:right;}
+  thead th:hover{color:var(--ink);}
+  thead th .si{opacity:0;font-size:9px;margin-left:4px;}
+  thead th.sorted .si{opacity:1;}
+  tbody td{padding:10px 12px;font-size:12.5px;border-bottom:1px solid var(--line-2);}
+  tbody tr:hover{background:#FAFBFC;}
+  .seg{display:inline-flex;padding:2px;background:#F3F4F6;border-radius:8px;gap:1px;}
+  .seg button{padding:6px 12px;font-size:12px;font-weight:500;color:var(--muted);border-radius:6px;cursor:pointer;transition:all .12s;border:none;background:transparent;}
+  .seg button.active{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.05);}
+  .seg button:hover:not(.active){color:var(--ink);}
+  .stat-bar{height:3px;background:#F3F4F6;border-radius:2px;overflow:hidden;}
+  .stat-bar-fill{height:100%;border-radius:2px;transition:width .6s cubic-bezier(.4,0,.2,1);}
+  .hidden-until-ready{visibility:hidden;}
+  .ready .hidden-until-ready{visibility:visible;}
+  .toast{position:fixed;top:20px;right:20px;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:500;box-shadow:0 4px 12px rgba(0,0,0,.1);z-index:100;opacity:0;transform:translateY(-10px);transition:all .2s;pointer-events:none;max-width:420px;}
+  .toast.show{opacity:1;transform:none;}
+  .toast.ok{background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;}
+  .toast.err{background:#FEF2F2;color:#B91C1C;border:1px solid #FCA5A5;}
+  .toast.info{background:#EEF2FF;color:#3730A3;border:1px solid #C7D2FE;}
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<div id="app" class="hidden-until-ready">
+<div class="max-w-[1360px] mx-auto px-8 py-8">
+
+  <nav class="flex items-center justify-between mb-10">
+    <div class="flex items-center gap-3">
+      <div id="brandLogoSlot" class="flex items-center"></div>
+      <div class="text-base font-semibold text-[#0B1220] leading-tight">GH&amp;B Canada Brand Performance</div>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-xs text-[#6B7280] mr-2">Last loaded <span id="lastRefresh">—</span></span>
+      <label class="btn btn-primary file-btn">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 15V3m0 0L8 7m4-4l4 4M4 21h16"/></svg>
+        Upload CSV
+        <input type="file" id="fileInput" accept=".csv,text/csv,text/plain" />
+      </label>
+      <button id="downloadBtn" class="btn btn-secondary">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg>
+        Export
+      </button>
+    </div>
+  </nav>
+
+  <section class="card p-8 mb-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div class="lg:border-r lg:border-[#EAECEF] lg:pr-8">
+        <div class="kpi-label">Total Actual · PTD</div>
+        <div id="heroActual" class="num text-5xl font-bold text-[#0B1220] mt-3 leading-none">—</div>
+        <div class="flex items-center gap-2 mt-4">
+          <span id="heroBadge" class="badge">—</span>
+          <span class="text-xs text-[#6B7280]">vs Budget of <span id="heroBudget" class="num font-medium text-[#0B1220]">—</span></span>
+        </div>
+        <div class="mt-6 space-y-3">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs text-[#6B7280]">% Budget Achievement</span>
+              <span id="heroPct" class="text-xs font-semibold text-[#0B1220] num">—</span>
+            </div>
+            <div class="stat-bar"><div id="heroPctBar" class="stat-bar-fill" style="width:0%;background:#0000C9;"></div></div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 pt-2">
+            <div><div class="text-xs text-[#6B7280]">Periods active</div><div id="heroAPs" class="num text-sm font-semibold mt-0.5">—</div></div>
+            <div><div class="text-xs text-[#6B7280]">Records</div><div id="heroCount" class="num text-sm font-semibold mt-0.5">—</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="lg:col-span-2 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <div class="text-sm font-semibold text-[#0B1220]">Actual vs Budget</div>
+            <div class="text-xs text-[#6B7280] mt-0.5" id="trendSub">—</div>
+          </div>
+          <div class="flex items-center gap-3 text-xs text-[#6B7280]">
+            <span class="inline-flex items-center gap-1.5"><span class="swatch" style="background:#0000C9"></span>Actual</span>
+            <span class="inline-flex items-center gap-1.5"><span class="swatch" style="background:#9CA3AF"></span>Budget</span>
+          </div>
+        </div>
+        <div class="relative flex-1" style="min-height:240px"><canvas id="heroChart"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="card card-hover p-5"><div class="kpi-label">Latest complete AP</div><div class="flex items-baseline gap-2 mt-2"><div id="k1Val" class="num text-2xl font-semibold text-[#0B1220]">—</div><div id="k1Sub" class="text-xs text-[#6B7280]">—</div></div><div id="k1Delta" class="mt-3 text-xs text-[#6B7280]">—</div></div>
+    <div class="card card-hover p-5"><div class="kpi-label">Prior AP</div><div class="flex items-baseline gap-2 mt-2"><div id="k2Val" class="num text-2xl font-semibold text-[#0B1220]">—</div><div id="k2Sub" class="text-xs text-[#6B7280]">—</div></div><div class="mt-3 text-xs text-[#6B7280]">Comparison baseline</div></div>
+    <div class="card card-hover p-5"><div class="kpi-label">Best Performer</div><div id="k3Val" class="text-base font-semibold text-[#0B1220] mt-2 truncate">—</div><div id="k3Sub" class="mt-3 text-xs text-[#6B7280]">—</div></div>
+    <div class="card card-hover p-5"><div class="kpi-label">Needs Attention</div><div id="k4Val" class="text-base font-semibold text-[#0B1220] mt-2 truncate">—</div><div id="k4Sub" class="mt-3 text-xs text-[#6B7280]">—</div></div>
+  </section>
+
+  <section class="card p-4 mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-xs text-[#6B7280] font-medium mr-1">Brand</span>
+        <div id="brandChips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-[#6B7280] font-medium">Period</span>
+          <select id="apSelect" class="text-xs border border-[#EAECEF] rounded-md px-2 py-1.5 bg-white cursor-pointer"><option value="">All</option></select>
+        </div>
+        <div class="w-px h-6 bg-[#EAECEF]"></div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-[#6B7280] font-medium">View</span>
+          <div class="seg" id="viewToggle">
+            <button data-view="trend" class="active">Trend</button>
+            <button data-view="mix">Mix</button>
+            <button data-view="heatmap">Heatmap</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-6">
+    <div class="card p-6 lg:col-span-3">
+      <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div>
+          <div class="text-sm font-semibold text-[#0B1220]">Period-over-period movement</div>
+          <div class="text-xs text-[#6B7280] mt-0.5" id="popRange">—</div>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-[#6B7280]">Compare</span>
+          <select id="popLatest" class="text-xs border border-[#EAECEF] rounded-md px-2 py-1 bg-white cursor-pointer"></select>
+          <span class="text-[#6B7280]">vs</span>
+          <select id="popPrior" class="text-xs border border-[#EAECEF] rounded-md px-2 py-1 bg-white cursor-pointer"></select>
+        </div>
+      </div>
+      <div class="relative h-[280px]"><canvas id="popChart"></canvas></div>
+    </div>
+    <div class="card p-6 lg:col-span-2">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <div class="text-sm font-semibold text-[#0B1220]">Portfolio mix</div>
+          <div class="text-xs text-[#6B7280] mt-0.5" id="donutSub">Share of Actual by group</div>
+        </div>
+      </div>
+      <div class="relative h-[180px]"><canvas id="donutChart"></canvas></div>
+      <div id="donutLegend" class="mt-4 space-y-2.5"></div>
+    </div>
+  </section>
+
+  <section class="card mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-[#EAECEF]">
+      <div>
+        <div class="text-sm font-semibold text-[#0B1220]">Records</div>
+        <div class="text-xs text-[#6B7280] mt-0.5"><span id="tableCount">0</span> rows · click columns to sort · showing <span id="tableShown">0</span></div>
+      </div>
+      <div class="relative w-64">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="searchInput" placeholder="Search product or SKU…" class="text-sm border border-[#EAECEF] rounded-lg pl-9 pr-3 py-2 w-full bg-white" />
+      </div>
+    </div>
+    <div class="max-h-[600px] overflow-auto">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="group">Brand<span class="si">▼</span></th>
+            <th data-sort="product">Product<span class="si">▼</span></th>
+            <th data-sort="sku">SKU<span class="si">▼</span></th>
+            <th data-sort="actual" class="tr">Actual<span class="si">▼</span></th>
+            <th data-sort="forecast" class="tr">Forecast<span class="si">▼</span></th>
+            <th data-sort="pctFcst" class="tr">% Fcst<span class="si">▼</span></th>
+            <th data-sort="budget" class="tr">Budget<span class="si">▼</span></th>
+            <th data-sort="pct" class="tr">% Bud<span class="si">▼</span></th>
+            <th data-sort="ap">AP<span class="si">▼</span></th>
+          </tr>
+        </thead>
+        <tbody id="dataTable"></tbody>
+      </table>
+      <div id="emptyState" class="hidden text-center text-[#9CA3AF] text-sm py-16">No records — click <b>Upload CSV</b> to load your data file.</div>
+    </div>
+  </section>
+
+  <footer class="text-center text-[11px] text-[#9CA3AF] mt-8 mb-4">Designed by Harlan Hu | Pfizer Canada | Internal use only</footer>
+</div>
+</div>
+
+<script>
+window.__ready.then(()=>{
+  document.getElementById('app').parentElement.classList.add('ready');
+  boot();
+}).catch(err=>{
+  document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;color:#B91C1C"><h2>Failed to load CDN resources</h2></div>';
+});
+
+function toast(msg, type){
+  const el = document.getElementById('toast');
+  el.innerHTML = msg;
+  el.className = 'toast show '+(type||'ok');
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>el.className='toast', type==='err'?6000:3500);
+}
+
+function boot(){
+
+// ==== Inject Pfizer logo ====
+(function injectLogo(){
+  const slot = document.getElementById('brandLogoSlot');
+  if(!slot) return;
+  const logo = document.createElement('img');
+  logo.alt = 'Pfizer';
+  logo.style.cssText = 'width:40px;height:40px;object-fit:contain;background:transparent;flex-shrink:0;';
+  logo.onerror = function(){
+    const fb = document.createElement('div');
+    fb.textContent = 'Pfizer';
+    fb.style.cssText = 'width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#0000C9;font-size:14px;letter-spacing:0.05em;flex-shrink:0;';
+    slot.innerHTML = '';
+    slot.appendChild(fb);
+  };
+  logo.src = 'Pfizer_Logo.png';
+  slot.appendChild(logo);
+})();
+
+// Ruxience now split out as its own brand (color: teal)
+const BRAND_ORDER = ['Ixifi','Abrilada','Fragmin','Ruxience','Oncology Biosimilars','SINJ'];
+const BRAND_COLORS = {'Ixifi':'#0000C9','Abrilada':'#00B4F0','Fragmin':'#F59E0B','Ruxience':'#14B8A6','Oncology Biosimilars':'#059669','SINJ':'#6366F1'};
+
+// Clean labels already present in the mapped file's Product column (col E) — used as-is
+const KNOWN_GROUPS = {
+  'ixifi':'Ixifi',
+  'abrilada':'Abrilada',
+  'fragmin':'Fragmin',
+  'ruxience':'Ruxience',
+  'oncology biosimilars':'Oncology Biosimilars',
+  'oncology biosimilar':'Oncology Biosimilars',
+  'sinj':'SINJ'
+};
+
+// Legacy bucketing (only used if a raw/un-mapped drug name shows up)
+const ONCO = new Set(['trazimera','zirabev','nyvepria','nivestym']);
+const STAND = {'ixifi':'Ixifi','abrilada':'Abrilada','fragmin':'Fragmin'};
+
+function mapBrand(raw){
+  if(!raw) return {product:'',group:'SINJ'};
+  let p = String(raw).trim();
+  const l = p.toLowerCase();
+  // 1) If the value is already a clean group label (mapped file), use it directly
+  if(KNOWN_GROUPS[l]) return {product:KNOWN_GROUPS[l], group:KNOWN_GROUPS[l]};
+  // 2) Otherwise apply legacy bucketing for raw drug names
+  if(l==='infliximab') p='Ixifi';
+  const l2 = p.toLowerCase();
+  if(STAND[l2]) return {product:p, group:STAND[l2]};
+  if(ONCO.has(l2)) return {product:p, group:'Oncology Biosimilars'};
+  return {product:p, group:'SINJ'};
+}
+
+function parseNum(v){
+  if(v==null) return null;
+  let s=String(v).trim();
+  if(s===''||s==='-'||s==='*') return null;
+  let neg=false;
+  if(s.startsWith('(')&&s.endsWith(')')){neg=true;s=s.slice(1,-1);}
+  s=s.replace(/[MmKk$,\s]/g,'').replace('%','');
+  const n=parseFloat(s);
+  return isNaN(n)?null:(neg?-n:n);
+}
+
+// Flexible CSV parser: detects Product/Brand, SKU, Actual, Forecast, %Fcst, Budget, %Bud, AP columns
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/, ''); // strip BOM
+  const lines=text.replace(/\r/g,'').split('\n').map(l=>l.replace(/\s+$/,'')).filter(l=>l.trim());
+  if(!lines.length) return [];
+  const split=(l)=>{const o=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(ch==='"'){if(q&&l[i+1]==='"'){c+='"';i++;}else q=!q;}else if(ch===','&&!q){o.push(c);c='';}else c+=ch;}o.push(c);return o.map(x=>x.trim());};
+  const headerCells = split(lines[0]);
+  const h = headerCells.map(x=>x.toLowerCase());
+
+  const find = (patterns) => {
+    for(const pat of patterns){
+      const i = h.findIndex(x => pat.test(x));
+      if(i >= 0) return i;
+    }
+    return -1;
+  };
+  const idx = {
+    // exact "product" first so "Product Grp" is NOT picked
+    product: find([/^product$/, /^brand$/, /product|brand/]),
+    sku:     find([/^sku$/, /item.?desc/, /item.?description/, /vendor.?item/, /^upc$/, /item.?num/]),
+    actual:  find([/^actual$/, /actual/]),
+    forecast:find([/^forecast$/, /^fcst$/, /forecast|fcst/]),
+    pctFcst: find([/%\s*(forecast|fcst)/, /(forecast|fcst).*%/]),
+    budget:  find([/^budget$/, /^bud$/, /budget|bud/]),
+    pct:     find([/%\s*bud/, /bud.*%/, /^%$/]),
+    ap:      find([/^ap$/, /accounting.?period/, /period/])
+  };
+  if(idx.pctFcst === idx.pct) idx.pct = -1;
+  if(idx.forecast === idx.budget) idx.budget = -1;
+
+  if(idx.product < 0) idx.product = 0;
+  if(idx.actual  < 0) idx.actual  = 1;
+  if(idx.ap      < 0) idx.ap      = headerCells.length - 1;
+
+  const rows=[];
+  for(let i=1; i<lines.length; i++){
+    const c = split(lines[i]);
+    if(c.length < 2) continue;
+    const raw = (c[idx.product]||'').trim();
+    if(!raw) continue;
+    const m = mapBrand(raw);
+    rows.push({
+      product: m.product,
+      group:   m.group,
+      sku:     idx.sku      >= 0 ? (c[idx.sku]||'').trim() : '',
+      actual:  parseNum(c[idx.actual]),
+      forecast:idx.forecast >= 0 ? parseNum(c[idx.forecast]) : null,
+      pctFcst: idx.pctFcst  >= 0 ? parseNum(c[idx.pctFcst])  : null,
+      budget:  idx.budget   >= 0 ? parseNum(c[idx.budget])   : null,
+      pct:     idx.pct      >= 0 ? parseNum(c[idx.pct])      : null,
+      ap:      (c[idx.ap]||'').trim()
+    });
+  }
+  return rows;
+}
+
+function filterOutFutureAPs(rows){
+  const apTotals = {};
+  rows.forEach(r=>{ if(!r.ap) return; apTotals[r.ap] = (apTotals[r.ap]||0) + (r.actual||0); });
+  const activeAPs = new Set(Object.keys(apTotals).filter(ap => Math.abs(apTotals[ap]) > 0));
+  const excluded = Object.keys(apTotals).filter(ap => !activeAPs.has(ap)).sort();
+  return { rows: rows.filter(r => activeAPs.has(r.ap)), excludedAPs: excluded };
+}
+
+const fmtM=(n)=>{if(n==null||isNaN(n))return'—';const a=Math.abs(n),s=n<0?'-':'';let o;if(a>=1e9)o=(a/1e9).toFixed(2)+'B';else if(a>=1e6)o=(a/1e6).toFixed(1)+'M';else if(a>=1e3)o=(a/1e3).toFixed(0)+'K';else o=a.toFixed(0);return s+'$'+o;};
+const fmtP=(n)=>n==null||isNaN(n)?'—':n.toFixed(1)+'%';
+const apN=(ap)=>parseInt((ap||'').replace(/\D/g,''))||0;
+
+let ALL=[]; let filter={group:'',ap:''}; let viewMode='trend';
+let sortState={col:'actual',dir:'desc'}; let charts={};
+let popSel={latest:'',prior:''};
+let dataLoaded = false;
+
+function animateNum(el,to,fmt){
+  const from = parseFloat(el.dataset.val||0);
+  if(from===to){el.textContent=fmt(to);return;}
+  const start=performance.now(), dur=600;
+  const step=(t)=>{const k=Math.min(1,(t-start)/dur), e=1-Math.pow(1-k,3);el.textContent=fmt(from+(to-from)*e);if(k<1)requestAnimationFrame(step);else el.dataset.val=to;};
+  requestAnimationFrame(step);
+}
+
+function getFiltered(){
+  return ALL.filter(r=>{
+    if(filter.group && r.group!==filter.group) return false;
+    if(filter.ap && r.ap!==filter.ap) return false;
+    return true;
+  });
+}
+function getAPFiltered(){
+  return ALL.filter(r=>{ if(filter.ap && r.ap!==filter.ap) return false; return true; });
+}
+
+Chart.defaults.font.family = "'Inter',sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#6B7280';
+Chart.defaults.plugins.tooltip.backgroundColor = '#0B1220';
+Chart.defaults.plugins.tooltip.padding = 10;
+Chart.defaults.plugins.tooltip.cornerRadius = 6;
+Chart.defaults.plugins.tooltip.displayColors = false;
+
+function renderBrandChips(){
+  const el=document.getElementById('brandChips');
+  const groups=['',...BRAND_ORDER.filter(g=>ALL.some(r=>r.group===g))];
+  el.innerHTML=groups.map(g=>{
+    const label=g||'All';
+    const swatch=g?`<span class="swatch" style="background:${BRAND_COLORS[g]}"></span>`:'';
+    return `<button class="chip ${filter.group===g?'active':''}" data-g="${g}">${swatch}${label}</button>`;
+  }).join('');
+  el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{filter.group=b.dataset.g;renderAll();});
+}
+
+function renderAPSelect(){
+  const sel=document.getElementById('apSelect');
+  const aps=[...new Set(ALL.map(r=>r.ap).filter(Boolean))].sort((a,b)=>apN(a)-apN(b));
+  sel.innerHTML='<option value="">All periods</option>'+aps.map(a=>`<option value="${a}" ${filter.ap===a?'selected':''}>${a}</option>`).join('');
+  sel.onchange=()=>{filter.ap=sel.value;renderAll();};
+}
+
+function renderPopSelectors(){
+  const rows=getAPFiltered();
+  const aps=[...new Set(rows.map(r=>r.ap).filter(Boolean))].sort((a,b)=>apN(a)-apN(b));
+  const latestSel=document.getElementById('popLatest');
+  const priorSel=document.getElementById('popPrior');
+  latestSel.innerHTML=aps.map(a=>`<option value="${a}">${a}</option>`).join('');
+  priorSel.innerHTML=aps.map(a=>`<option value="${a}">${a}</option>`).join('');
+  if(!popSel.latest || !aps.includes(popSel.latest) || !aps.includes(popSel.prior)){
+    if(aps.length>=2){ popSel.latest=aps[aps.length-1]; popSel.prior=aps[aps.length-2]; }
+    else { popSel.latest=''; popSel.prior=''; }
+  }
+  latestSel.value=popSel.latest; priorSel.value=popSel.prior;
+  latestSel.onchange=()=>{popSel.latest=latestSel.value; renderPoP();};
+  priorSel.onchange=()=>{popSel.prior=priorSel.value; renderPoP();};
+}
+
+function renderHero(rows){
+  const totA=rows.reduce((s,r)=>s+(r.actual||0),0);
+  const totB=rows.reduce((s,r)=>s+(r.budget||0),0);
+  const pct=totB?(totA/totB)*100:null;
+  const aps=[...new Set(rows.map(r=>r.ap).filter(Boolean))].sort((a,b)=>apN(a)-apN(b));
+  animateNum(document.getElementById('heroActual'),totA,fmtM);
+  document.getElementById('heroBudget').textContent=fmtM(totB);
+  const gap=totA-totB;
+  const badge=document.getElementById('heroBadge');
+  badge.className='badge '+(gap>=0?'badge-pos':'badge-neg');
+  badge.innerHTML=(gap>=0?'▲':'▼')+' '+fmtM(Math.abs(gap));
+  document.getElementById('heroPct').textContent=fmtP(pct);
+  const bar=document.getElementById('heroPctBar');
+  bar.style.width=Math.min(120,Math.max(0,pct||0))+'%';
+  bar.style.background=pct==null?'#9CA3AF':(pct>=100?'#047857':(pct>=90?'#0000C9':'#B91C1C'));
+  document.getElementById('heroAPs').textContent=aps.length?`${aps.length}`:'—';
+  document.getElementById('heroCount').textContent=rows.length.toLocaleString();
+  document.getElementById('trendSub').textContent = aps.length?`${aps[0]} – ${aps[aps.length-1]} · ${aps.length} periods`:'—';
+}
+
+function renderSecondaryKPIs(rows){
+  const aps=[...new Set(rows.map(r=>r.ap).filter(Boolean))].sort((a,b)=>apN(a)-apN(b));
+  if(aps.length>=2){
+    const latest=aps[aps.length-1], prior=aps[aps.length-2];
+    const cur=rows.filter(r=>r.ap===latest).reduce((s,r)=>s+(r.actual||0),0);
+    const prev=rows.filter(r=>r.ap===prior).reduce((s,r)=>s+(r.actual||0),0);
+    document.getElementById('k1Val').textContent=fmtM(cur);
+    document.getElementById('k1Sub').textContent=latest;
+    const d=cur-prev, p=prev?(d/Math.abs(prev))*100:null;
+    document.getElementById('k1Delta').innerHTML=`<span class="badge ${d>=0?'badge-pos':'badge-neg'}">${d>=0?'▲':'▼'} ${p==null?'—':(p>=0?'+':'')+p.toFixed(1)+'%'}</span> <span class="ml-1">vs ${prior}</span>`;
+    document.getElementById('k2Val').textContent=fmtM(prev);
+    document.getElementById('k2Sub').textContent=prior;
+  } else if(aps.length===1){
+    const latest=aps[0];
+    const cur=rows.filter(r=>r.ap===latest).reduce((s,r)=>s+(r.actual||0),0);
+    document.getElementById('k1Val').textContent=fmtM(cur);
+    document.getElementById('k1Sub').textContent=latest;
+    document.getElementById('k1Delta').innerHTML='<span class="text-[#9CA3AF]">No prior period</span>';
+    document.getElementById('k2Val').textContent='—';document.getElementById('k2Sub').textContent='—';
+  } else {
+    document.getElementById('k1Val').textContent='—';document.getElementById('k1Sub').textContent='—';
+    document.getElementById('k1Delta').innerHTML='<span class="text-[#9CA3AF]">No data</span>';
+    document.getElementById('k2Val').textContent='—';document.getElementById('k2Sub').textContent='—';
+  }
+
+  if(filter.group){
+    document.getElementById('k3Val').textContent='—';
+    document.getElementById('k3Sub').innerHTML='<span class="text-[#9CA3AF]">Not applicable — single brand selected</span>';
+    document.getElementById('k4Val').textContent='—';
+    document.getElementById('k4Sub').innerHTML='<span class="text-[#9CA3AF]">Not applicable — single brand selected</span>';
+    return;
+  }
+
+  const groups=[...new Set(rows.map(r=>r.group))];
+  const perf=groups.map(g=>{
+    const gr=rows.filter(r=>r.group===g);
+    const a=gr.reduce((s,r)=>s+(r.actual||0),0), b=gr.reduce((s,r)=>s+(r.budget||0),0);
+    return {g,a,b,p:b?(a/b)*100:null};
+  }).filter(x=>x.p!=null).sort((a,b)=>b.p-a.p);
+  if(perf.length>=2){
+    document.getElementById('k3Val').textContent=perf[0].g;
+    document.getElementById('k3Sub').innerHTML=`<span class="badge badge-pos">${fmtP(perf[0].p)}</span> of budget`;
+    document.getElementById('k4Val').textContent=perf[perf.length-1].g;
+    const p=perf[perf.length-1].p;
+    document.getElementById('k4Sub').innerHTML=`<span class="badge ${p>=90?'badge-neu':'badge-neg'}">${fmtP(p)}</span> of budget`;
+  } else if(perf.length===1){
+    document.getElementById('k3Val').textContent='—';document.getElementById('k3Sub').innerHTML='<span class="text-[#9CA3AF]">Need ≥ 2 brand groups</span>';
+    document.getElementById('k4Val').textContent='—';document.getElementById('k4Sub').innerHTML='<span class="text-[#9CA3AF]">Need ≥ 2 brand groups</span>';
+  } else {
+    document.getElementById('k3Val').textContent='—';document.getElementById('k3Sub').textContent='—';
+    document.getElementById('k4Val').textContent='—';document.getElementById('k4Sub').textContent='—';
+  }
+}
+
+function chartOpts(extra){
+  return Object.assign({
+    responsive:true, maintainAspectRatio:false,
+    interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>` ${c.dataset.label}: ${fmtM(c.parsed.y)}`}}},
+    scales:{
+      x:{grid:{display:false},border:{display:false},ticks:{color:'#9CA3AF',font:{size:10}}},
+      y:{grid:{color:'#F3F4F6'},border:{display:false},ticks:{color:'#9CA3AF',font:{size:10},callback:v=>fmtM(v),padding:8}}
+    }
+  }, extra||{});
+}
+
+function renderHeroChart(rows){
+  const ctx=document.getElementById('heroChart').getContext('2d');
+  if(charts.hero) charts.hero.destroy();
+  const aps=[...new Set(rows.map(r=>r.ap).filter(Boolean))].sort((a,b)=>apN(a)-apN(b));
+  if(viewMode==='trend'){
+    const A=aps.map(ap=>rows.filter(r=>r.ap===ap).reduce((s,r)=>s+(r.actual||0),0));
+    const B=aps.map(ap=>rows.filter(r=>r.ap===ap).reduce((s,r)=>s+(r.budget||0),0));
+    const grad=ctx.createLinearGradient(0,0,0,300); grad.addColorStop(0,'rgba(0,0,201,0.15)'); grad.addColorStop(1,'rgba(0,0,201,0)');
+    charts.hero=new Chart(ctx,{type:'line',data:{labels:aps,datasets:[
+      {label:'Budget',data:B,borderColor:'#9CA3AF',backgroundColor:'transparent',borderWidth:1.5,borderDash:[4,4],fill:false,tension:.35,pointRadius:0,pointHoverRadius:5},
+      {label:'Actual',data:A,borderColor:'#0000C9',backgroundColor:grad,borderWidth:2.5,fill:true,tension:.35,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#0000C9',pointHoverBorderColor:'#fff',pointHoverBorderWidth:2}
+    ]},options:chartOpts()});
+  } else if(viewMode==='mix'){
+    const groups=BRAND_ORDER.filter(g=>rows.some(r=>r.group===g));
+    const datasets=groups.map(g=>({label:g,data:aps.map(ap=>rows.filter(r=>r.group===g && r.ap===ap).reduce((s,r)=>s+(r.actual||0),0)),backgroundColor:BRAND_COLORS[g]+'DD',borderWidth:0,fill:true,tension:.3,pointRadius:0}));
+    charts.hero=new Chart(ctx,{type:'line',data:{labels:aps,datasets},options:chartOpts({scales:{x:chartOpts().scales.x,y:{...chartOpts().scales.y,stacked:true}}})});
+  } else {
+    const groups=BRAND_ORDER.filter(g=>rows.some(r=>r.group===g));
+    const matrix=[];
+    groups.forEach((g,gi)=>aps.forEach((ap,ai)=>{const a=rows.filter(r=>r.group===g&&r.ap===ap).reduce((s,r)=>s+(r.actual||0),0);const b=rows.filter(r=>r.group===g&&r.ap===ap).reduce((s,r)=>s+(r.budget||0),0);matrix.push({x:ai,y:gi,v:b?(a/b)*100:null,a,b,label:`${g} · ${ap}`});}));
+    const heat=(p)=>{if(p==null)return'#F3F4F6';if(p>=120)return'#047857';if(p>=100)return'#10B981';if(p>=90)return'#FCD34D';if(p>=70)return'#F59E0B';return'#DC2626';};
+    charts.hero=new Chart(ctx,{type:'scatter',data:{datasets:[{data:matrix.map(m=>({x:m.x,y:m.y,meta:m})),backgroundColor:matrix.map(m=>heat(m.v)),pointStyle:'rectRounded',radius:14,hoverRadius:18,borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>{const m=c.raw.meta;return [` ${m.label}`,` %Bud: ${fmtP(m.v)}`,` Actual: ${fmtM(m.a)}`];}}}},
+        scales:{x:{type:'linear',min:-.5,max:aps.length-.5,ticks:{stepSize:1,color:'#9CA3AF',font:{size:10},callback:(v)=>aps[v]||''},grid:{display:false},border:{display:false}},
+                y:{type:'linear',min:-.5,max:groups.length-.5,ticks:{stepSize:1,color:'#9CA3AF',font:{size:10},callback:(v)=>groups[v]||''},grid:{display:false},border:{display:false},reverse:true}}}});
+  }
+}
+
+function renderDonut(){
+  const rows=getAPFiltered();
+  const ctx=document.getElementById('donutChart').getContext('2d');
+  if(charts.donut) charts.donut.destroy();
+  const groups=BRAND_ORDER.filter(g=>rows.some(r=>r.group===g));
+  const totals=groups.map(g=>Math.max(0,rows.filter(r=>r.group===g).reduce((s,r)=>s+(r.actual||0),0)));
+  const total=totals.reduce((a,b)=>a+b,0);
+  const sel=filter.group;
+  const bgs=groups.map(g=>{ const c=BRAND_COLORS[g]; if(!sel) return c; return g===sel ? c : c+'22'; });
+  const borders=groups.map(g=>(sel && g===sel) ? '#0B1220' : '#fff');
+  const borderWidths=groups.map(g=>(sel && g===sel) ? 3 : 2);
+  charts.donut=new Chart(ctx,{type:'doughnut',
+    data:{labels:groups,datasets:[{data:totals,backgroundColor:bgs,borderWidth:borderWidths,borderColor:borders,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'72%',plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>` ${c.label}: ${fmtM(c.parsed)} · ${total?(c.parsed/total*100).toFixed(1):0}%`}}}}
+  });
+  document.getElementById('donutSub').textContent = sel ? `${sel} highlighted · ${filter.ap||'all periods'}` : `Share of Actual by group · ${filter.ap||'all periods'}`;
+  document.getElementById('donutLegend').innerHTML=groups.map((g,i)=>{
+    const pct=total?(totals[i]/total*100).toFixed(1):0;
+    const isSel = sel && g===sel;
+    const dim = sel && g!==sel ? 'opacity:.5;' : '';
+    return `<div class="flex items-center justify-between text-xs" style="${dim}">
+      <div class="flex items-center gap-2 min-w-0"><span class="swatch" style="background:${BRAND_COLORS[g]};${isSel?'outline:2px solid #0B1220;outline-offset:1px;':''}"></span><span class="${isSel?'font-semibold':''} text-[#0B1220] truncate">${g}</span></div>
+      <div class="text-[#6B7280] num shrink-0 ml-2">${fmtM(totals[i])} <span class="text-[#9CA3AF] ml-1">${pct}%</span></div>
+    </div>`;
+  }).join('');
+}
+
+function renderPoP(){
+  const rows=getAPFiltered();
+  if(charts.pop) charts.pop.destroy();
+  const aps=[...new Set(rows.map(r=>r.ap).filter(Boolean))].sort((a,b)=>apN(a)-apN(b));
+  const label=document.getElementById('popRange');
+  const latest = popSel.latest && aps.includes(popSel.latest) ? popSel.latest : (aps[aps.length-1]||'');
+  const prior  = popSel.prior && aps.includes(popSel.prior)   ? popSel.prior  : (aps[aps.length-2]||'');
+  if(!latest || !prior){label.textContent='Need ≥ 2 periods to compare';return;}
+  const sel = filter.group;
+  label.textContent = sel ? `${prior} → ${latest} · ${sel} highlighted` : `${prior} → ${latest} · positive = growth, negative = decline`;
+  const groups=BRAND_ORDER.filter(g=>rows.some(r=>r.group===g));
+  const deltas=groups.map(g=>{
+    const c=rows.filter(r=>r.group===g && r.ap===latest).reduce((s,r)=>s+(r.actual||0),0);
+    const p=rows.filter(r=>r.group===g && r.ap===prior).reduce((s,r)=>s+(r.actual||0),0);
+    return {g,d:c-p,c,p};
+  }).sort((a,b)=>b.d-a.d);
+  const vals = deltas.map(x=>x.d);
+  const maxV = Math.max(0, ...vals);
+  const minV = Math.min(0, ...vals);
+  const range = Math.max(Math.abs(maxV), Math.abs(minV))*1.1 || 1;
+  const bgs = deltas.map(x => {
+    const base = x.d >= 0 ? '#047857' : '#B91C1C';
+    if(!sel) return base;
+    if(x.g === sel) return base;
+    return x.d >= 0 ? 'rgba(4,120,87,0.22)' : 'rgba(185,28,28,0.22)';
+  });
+  const borderColors = deltas.map(x => (sel && x.g === sel) ? '#0B1220' : 'transparent');
+  const borderWidths = deltas.map(x => (sel && x.g === sel) ? 2 : 0);
+  charts.pop=new Chart(document.getElementById('popChart'),{
+    type:'bar',
+    data:{labels:deltas.map(x=>x.g),datasets:[{data:deltas.map(x=>x.d),backgroundColor:bgs,borderColor:borderColors,borderWidth:borderWidths,borderRadius:4,maxBarThickness:28}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>{const d=deltas[c.dataIndex];const pct=d.p?((d.d/Math.abs(d.p))*100).toFixed(1)+'%':'—';return [` Δ ${fmtM(d.d)} · ${pct}`,` ${prior}: ${fmtM(d.p)}`,` ${latest}: ${fmtM(d.c)}`];}}}},
+      scales:{
+        x:{min:minV<0?-range:0, max:maxV>0?range:0, grid:{color:'#F3F4F6'}, border:{display:false}, ticks:{color:'#9CA3AF',font:{size:10},callback:v=>fmtM(v)}},
+        y:{grid:{display:false},border:{display:false},ticks:{
+          color: (ctx) => { const label = ctx.tick && ctx.tick.label; if(!sel) return '#0B1220'; return label === sel ? '#0B1220' : '#9CA3AF'; },
+          font: (ctx) => { const label = ctx.tick && ctx.tick.label; const weight = (sel && label === sel) ? '700' : '500'; return {size:12, weight}; }
+        }}
+      }
+    }
+  });
+}
+
+function renderTable(){
+  const rows=getFiltered();
+  const search=(document.getElementById('searchInput').value||'').toLowerCase();
+  let list=rows.filter(r=>!search || (r.product+' '+r.group+' '+(r.sku||'')).toLowerCase().includes(search));
+  const {col,dir}=sortState;
+  list.sort((a,b)=>{
+    let va,vb;
+    if(col==='pct'){va=a.budget?a.actual/a.budget:a.pct??0; vb=b.budget?b.actual/b.budget:b.pct??0;}
+    else if(col==='pctFcst'){va=a.forecast?a.actual/a.forecast:a.pctFcst??0; vb=b.forecast?b.actual/b.forecast:b.pctFcst??0;}
+    else if(col==='ap'){va=apN(a.ap); vb=apN(b.ap);}
+    else {va=a[col]??''; vb=b[col]??'';}
+    if(typeof va==='string') return dir==='asc'?va.localeCompare(vb):vb.localeCompare(va);
+    return dir==='asc'?va-vb:vb-va;
+  });
+  document.getElementById('tableCount').textContent=list.length.toLocaleString();
+  document.getElementById('tableShown').textContent=list.length.toLocaleString();
+  const tbody=document.getElementById('dataTable');
+  tbody.innerHTML=list.map(r=>{
+    const pctV=r.budget?(r.actual/r.budget)*100:r.pct;
+    const pctCls=pctV==null?'text-[#9CA3AF]':(pctV>=100?'text-[#047857]':pctV>=90?'text-[#0B1220]':'text-[#B91C1C]');
+    const pctF=r.forecast?(r.actual/r.forecast)*100:r.pctFcst;
+    const pctFCls=pctF==null?'text-[#9CA3AF]':(pctF>=100?'text-[#047857]':pctF>=90?'text-[#0B1220]':'text-[#B91C1C]');
+    const col=BRAND_COLORS[r.group]||'#6B7280';
+    return `<tr>
+      <td><span class="chip-mini" style="background:${col}15;color:${col};border:1px solid ${col}30"><span class="swatch" style="background:${col}"></span>${r.group}</span></td>
+      <td class="font-medium text-[#0B1220]">${r.product}</td>
+      <td><span class="mono text-xs text-[#6B7280]">${r.sku||'—'}</span></td>
+      <td class="text-right num font-semibold text-[#0B1220]">${fmtM(r.actual)}</td>
+      <td class="text-right num text-[#6B7280]">${fmtM(r.forecast)}</td>
+      <td class="text-right num font-semibold ${pctFCls}">${fmtP(pctF)}</td>
+      <td class="text-right num text-[#6B7280]">${fmtM(r.budget)}</td>
+      <td class="text-right num font-semibold ${pctCls}">${fmtP(pctV)}</td>
+      <td><span class="mono text-xs text-[#6B7280]">${r.ap||'—'}</span></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('emptyState').classList.toggle('hidden',list.length!==0);
+  document.querySelectorAll('thead th').forEach(th=>{
+    th.classList.toggle('sorted',th.dataset.sort===col);
+    const si = th.querySelector('.si'); if(si) si.textContent = dir==='asc'?'▲':'▼';
+  });
+}
+
+function renderAll(){
+  renderBrandChips(); renderAPSelect();
+  const rows=getFiltered();
+  renderHero(rows); renderSecondaryKPIs(rows);
+  renderHeroChart(rows);
+  renderDonut();
+  renderPopSelectors();
+  renderPoP();
+  renderTable();
+}
+
+function doUpdate(csvText, sourceName){
+  const parsed = parseCSV(csvText);
+  if(!parsed.length){ toast('No rows parsed — check the CSV header row', 'err'); return; }
+  const {rows, excludedAPs} = filterOutFutureAPs(parsed);
+  ALL = rows;
+  dataLoaded = true;
+  filter = {group:'',ap:''};
+  popSel = {latest:'',prior:''};
+  renderAll();
+  const excludedMsg = excludedAPs.length ? ` · Excluded future: ${excludedAPs.join(', ')}` : '';
+  document.getElementById('lastRefresh').textContent = new Date().toLocaleString('en-CA',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  toast(`✓ <b>${rows.length}</b> rows loaded from ${sourceName||'file'}${excludedMsg}`, 'ok');
+}
+
+function handleFile(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => doUpdate(e.target.result, file.name);
+  reader.onerror = () => toast('Could not read file', 'err');
+  reader.readAsText(file);
+}
+document.getElementById('fileInput').addEventListener('change', (e)=>{
+  handleFile(e.target.files[0]);
+  e.target.value = '';
+});
+
+document.getElementById('searchInput').oninput = renderTable;
+document.getElementById('downloadBtn').onclick = () => {
+  if(!dataLoaded){ toast('No data to export — upload a CSV first', 'err'); return; }
+  const rows = getFiltered();
+  const h = ['Brand Group','Product','SKU','Actual','Forecast','% Forecast','Budget','% Budget','AP'];
+  const b = rows.map(r => [
+    r.group, r.product, r.sku||'',
+    r.actual??'',
+    r.forecast??'',
+    r.forecast?(r.actual/r.forecast*100).toFixed(2):(r.pctFcst??''),
+    r.budget??'',
+    r.budget?(r.actual/r.budget*100).toFixed(2):(r.pct??''),
+    r.ap
+  ]);
+  const csv = [h,...b].map(row => row.map(c => {
+    const s = String(c??'');
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s;
+  }).join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `brand_perf_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+document.querySelectorAll('#viewToggle button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#viewToggle button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); viewMode = b.dataset.view; renderHeroChart(getFiltered());
+});
+document.querySelectorAll('thead th').forEach(th => th.onclick = () => {
+  const c = th.dataset.sort;
+  if(sortState.col === c) sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+  else { sortState.col = c; sortState.dir = ['actual','forecast','pctFcst','budget','pct'].includes(c) ? 'desc' : 'asc'; }
+  renderTable();
+});
+
+document.getElementById('emptyState').classList.remove('hidden');
+document.getElementById('lastRefresh').textContent = 'never — upload a CSV';
+toast('👋 Welcome — click <b>Upload CSV</b> to load your data file', 'info');
+
+}
+</script>
+</body>
+</html>
